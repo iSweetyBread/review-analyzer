@@ -10,22 +10,19 @@ nltk.download("stopwords")
 nltk.download("punkt")
 nltk.download("punkt_tab")
 
+_TRAINING_DATA_PATH = 'data/training_dataset_reviews.csv'
 _ACCEPTED_COLUMNS = ['reviewId', 'content', 'score']
+_STOP_WORDS = set(stopwords.words('english')) - {'no', 'not', 'nor'}
+_STEMMER = PorterStemmer()
 
-# helper function that removes stop words from a string based on a passed list 
-def _remove_stop_words(string: str):
-    tokens = word_tokenize(string)
-    stop_words = set(stopwords.words('english'))
-    filtered_tokens = [i for i in tokens if i not in stop_words]
-    return ' '.join(filtered_tokens)
-
-# helper function for stemming strings of words
-def _stem(string: str):
-    ps = PorterStemmer()
-    return ' '.join([ps.stem(i) for i in word_tokenize(string)])
+# helper function for cleaning up review text: changes text to lowercase, removes stopwords and transforms words to their stems
+def _clean_text(string: str) -> str:
+    string = re.sub(r'[^a-zA-Z0-9 ]', '', string.lower().strip())
+    tokens = [i for i in word_tokenize(string) if i not in _STOP_WORDS]
+    return ' '.join(_STEMMER.stem(i) for i in tokens)
 
 # helper function to label sentiment based on score
-def _label_sentiment(score):
+def _label_sentiment(score: int) -> str:
     if score <= 2: return 'negative'
     elif score == 3: return 'neutral'
     else: return 'positive'
@@ -39,21 +36,18 @@ def load_training_data(filepath: str) -> pd.DataFrame:
 # transforms each review to lower case, removes stop words, reduces words to their stems
 # and gives a sentiment label for each entry
 def preprocess_training_data(df: pd.DataFrame) -> pd.DataFrame:
-    df['content'] = df['content'].apply(lambda x: re.sub(r'[^a-zA-Z0-9 ]', '', x.lower().strip()))
-    df['content'] = df['content'].apply(lambda x: _remove_stop_words(x))
-    df['content'] = df['content'].apply(lambda x: _stem(x))
+    df = df.dropna(subset=_ACCEPTED_COLUMNS).copy()
+    df['content'] = df['content'].apply(_clean_text)
     df = df[df['content'] != '']
-    
     df['rating-based_sentiment'] = df['score'].apply(_label_sentiment)
     
     return df
 
-# converts text into numerical form by term frequency-inverse document frequency
-def tfidf(df: pd.DataFrame):
-    vectorizer = TfidfVectorizer(max_features=10000, ngram_range=(1, 2), stop_words='english')
-    return vectorizer.fit_transform(df['content'])
-
 # splits training dataset into 80% training and 20% testing portions based on the given label
-def split_datasset(df: pd.DataFrame, label: str):
-    X_train, X_test, Y_train, Y_test = train_test_split(tfidf(df), df[label], test_size=0.2, random_state=42, stratify=df[label])
-    return (X_train, X_test, Y_train, Y_test)
+def split_dataset(df: pd.DataFrame, label: str) -> tuple:
+    X_train_text, X_test_text, y_train, y_test = train_test_split(df['content'], df[label], test_size=0.2, random_state=42, stratify=df[label])
+    vectorizer = TfidfVectorizer(max_features=10000, ngram_range=(1, 2))
+    X_train = vectorizer.fit_transform(X_train_text)
+    X_test = vectorizer.transform(X_test_text)
+    
+    return (X_train, X_test, y_train, y_test, vectorizer)
