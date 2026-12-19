@@ -10,7 +10,7 @@ training_data = load_training_data(filepath=_TRAINING_DATA_PATH)
 preprocessed_data = preprocess_training_data(training_data)
 X_train, X_test, y_train, y_test, vectorizer = split_dataset(preprocessed_data, 'rating-based_sentiment')
 
-neuron_configs = [(64,), (128,), (256,), (128, 64), (256, 128), (256, 128, 64)]
+neuron_configs = [(64,), (128,), (256,), (128, 64,), (256, 128,), (256, 128, 64,)]
 solvers = ['lbfgs', 'sgd', 'adam']
 activation_funcs = ['relu', 'identity', 'logistic', 'tanh']
 
