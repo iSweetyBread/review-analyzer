@@ -8,7 +8,7 @@ from nltk.corpus import stopwords
 from emoji import demojize
 from contractions import fix
 
-_ACCEPTED_COLUMNS = ['reviewId', 'content', 'score']
+_ACCEPTED_COLUMNS = ['content', 'score']
 _STOP_WORDS = set(stopwords.words('english')) - {'no', 'not', 'nor', 'but', 'never'}
 _STEMMER = PorterStemmer()
 
