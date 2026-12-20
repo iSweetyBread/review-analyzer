@@ -7,8 +7,12 @@ from nltk.stem import PorterStemmer
 from nltk.corpus import stopwords
 from emoji import demojize
 from contractions import fix
+import numpy as np
+from scipy.sparse import hstack, csr_matrix
 
-_ACCEPTED_COLUMNS = ['content', 'score']
+import matplotlib.pyplot as plt
+
+_ACCEPTED_COLUMNS = ['content', 'score', 'hour_sin', 'hour_cos']
 _STOP_WORDS = set(stopwords.words('english')) - {'no', 'not', 'nor', 'but', 'never'}
 _STEMMER = PorterStemmer()
 
@@ -32,7 +36,11 @@ def _label_sentiment(score: int) -> str:
 
 # loads training .csv file and returns dataframe with only relevant columns
 def load_training_data(filepath: str) -> pd.DataFrame:
-    df = pd.read_csv(filepath)
+    df = pd.read_csv(filepath)    
+    df['at'] = pd.to_datetime(df['at'])
+    df['hour'] = df['at'].dt.hour
+    df['hour_sin'] = np.sin(2 * np.pi * df['hour'] / 24)
+    df['hour_cos'] = np.cos(2 * np.pi * df['hour'] / 24)
     df = df.drop([i for i in list(df.columns) if i not in _ACCEPTED_COLUMNS], axis=1)
     return df
 
@@ -49,9 +57,11 @@ def preprocess_training_data(df: pd.DataFrame) -> pd.DataFrame:
 
 # splits training dataset into 70% training and 30% testing portions based on the given label
 def split_dataset(df: pd.DataFrame, label: str) -> tuple:
-    X_train_text, X_test_text, y_train, y_test = train_test_split(df['content'], df[label], test_size=0.3, random_state=42, stratify=df[label])
+    X_train_df, X_test_df, y_train, y_test = train_test_split(df[['content', 'hour_sin', 'hour_cos']], df[label], test_size=0.3, random_state=42, stratify=df[label])
     vectorizer = TfidfVectorizer(max_features=10000, ngram_range=(1, 2))
-    X_train = vectorizer.fit_transform(X_train_text)
-    X_test = vectorizer.transform(X_test_text)
+    X_train_text = vectorizer.fit_transform(X_train_df['content'])
+    X_test_text = vectorizer.transform(X_test_df['content'])
+    X_train = hstack([X_train_text, csr_matrix(X_train_df[['hour_sin', 'hour_cos']].values)]).tocsr()
+    X_test = hstack([X_test_text, csr_matrix(X_test_df[['hour_sin', 'hour_cos']].values)]).tocsr()
     
     return (X_train, X_test, y_train, y_test, vectorizer)
